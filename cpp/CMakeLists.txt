@@ -192,6 +192,7 @@ endif()
 #       which should give us a better parallel schedule.
 
 set(CUGRAPH_COMMON_UTILITY_SOURCES
+    src/detail/effective_device_memory.cpp
     src/detail/utility_wrappers_32_common.cu
     src/detail/utility_wrappers_64_common.cu
     src/detail/permute_range_common_v32.cu
