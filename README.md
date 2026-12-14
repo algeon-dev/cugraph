@@ -32,6 +32,9 @@ APIs. Upstream documentation lives in the
 - **Deterministic multisource betweenness accumulation**: folds per-source contributions into
   single-GPU multisource betweenness centrality in source order instead of with floating-point
   atomics.
+- **Fast renumbering and symmetric minor degrees**: computes single-GPU renumbering degrees from
+  sort run lengths via `find_uniques_and_counts` and derives unmasked symmetric minor degrees
+  directly from major offsets.
 
 ### Bug Fixes
 
