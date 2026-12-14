@@ -413,7 +413,8 @@ int test_cosine()
   weight_t h_wgt[]    = {0.1f, 2.1f, 1.1f, 5.1f, 3.1f, 4.1f, 7.2f, 3.2f};
   vertex_t h_first[]  = {0, 0, 0, 1, 1, 1, 2, 2, 2, 3};
   vertex_t h_second[] = {1, 3, 4, 2, 3, 5, 3, 4, 5, 4};
-  weight_t h_result[] = {1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0};
+  weight_t h_result[] = {
+    0.353553, 0.816497, 0.5, 0.57735, 0.288675, 0.707107, 0.333333, 0.408248, 0.408248, 0.816497};
 
   return generic_similarity_test(h_src,
                                  h_dst,
@@ -433,16 +434,16 @@ int test_weighted_cosine()
 {
   size_t num_edges    = 16;
   size_t num_vertices = 7;
-  size_t num_pairs    = 2;
+  size_t num_pairs    = 3;
 
   vertex_t h_src[] = {0, 1, 2, 0, 1, 2, 3, 3, 3, 4, 4, 4, 0, 5, 2, 6};
   vertex_t h_dst[] = {3, 3, 3, 4, 4, 4, 0, 1, 2, 0, 1, 2, 5, 0, 6, 2};
   weight_t h_wgt[] = {
     0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 3.5, 4.0, 4.0};
 
-  vertex_t h_first[]  = {0, 0};
-  vertex_t h_second[] = {1, 2};
-  weight_t h_result[] = {0.990830, 0.976187};
+  vertex_t h_first[]  = {0, 0, 5};
+  vertex_t h_second[] = {1, 2, 6};
+  weight_t h_result[] = {0.502865, 0.318331, 0.0};
 
   return generic_similarity_test(h_src,
                                  h_dst,
@@ -695,8 +696,10 @@ int test_all_pairs_cosine()
   weight_t h_wgt[]    = {0.1f, 2.1f, 1.1f, 5.1f, 3.1f, 4.1f, 7.2f, 3.2f};
   vertex_t h_first[]  = {0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 5, 5};
   vertex_t h_second[] = {1, 2, 3, 4, 0, 2, 3, 5, 0, 1, 3, 4, 5, 0, 1, 2, 4, 0, 2, 3, 1, 2};
-  weight_t h_result[] = {1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0,
-                         1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0};
+  weight_t h_result[] = {0.353553, 0.408248, 0.816497, 0.5,      0.353553, 0.57735,
+                         0.288675, 0.707107, 0.408248, 0.57735,  0.333333, 0.408248,
+                         0.408248, 0.816497, 0.288675, 0.333333, 0.816497, 0.5,
+                         0.408248, 0.816497, 0.707107, 0.408248};
 
   return generic_all_pairs_similarity_test(h_src,
                                            h_dst,
@@ -725,9 +728,9 @@ int test_weighted_all_pairs_cosine_topk()
   weight_t h_wgt[] = {
     0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 3.5, 4.0, 4.0};
 
-  vertex_t h_first[]  = {3, 3, 4, 4, 5, 5};
-  vertex_t h_second[] = {5, 6, 5, 6, 3, 4};
-  weight_t h_result[] = {1, 1, 1, 1, 1, 1};
+  vertex_t h_first[]  = {3, 4, 3, 6, 4, 6};
+  vertex_t h_second[] = {4, 3, 6, 3, 6, 4};
+  weight_t h_result[] = {0.974632, 0.974632, 0.801784, 0.801784, 0.683763, 0.683763};
 
   return generic_all_pairs_similarity_test(h_src,
                                            h_dst,
@@ -935,9 +938,9 @@ int test_all_pairs_cosine_topk()
   vertex_t h_src[]    = {0, 1, 1, 2, 2, 2, 3, 4, 1, 3, 4, 0, 1, 3, 5, 5};
   vertex_t h_dst[]    = {1, 3, 4, 0, 1, 3, 5, 5, 0, 1, 1, 2, 2, 2, 3, 4};
   weight_t h_wgt[]    = {0.1f, 2.1f, 1.1f, 5.1f, 3.1f, 4.1f, 7.2f, 3.2f};
-  vertex_t h_first[]  = {1, 1, 1, 1, 2, 2};
-  vertex_t h_second[] = {0, 2, 3, 5, 0, 1};
-  weight_t h_result[] = {1, 1, 1, 1, 1, 1};
+  vertex_t h_first[]  = {0, 3, 3, 4, 1, 5};
+  vertex_t h_second[] = {3, 0, 4, 3, 5, 1};
+  weight_t h_result[] = {0.816497, 0.816497, 0.816497, 0.816497, 0.707107, 0.707107};
 
   return generic_all_pairs_similarity_test(h_src,
                                            h_dst,
@@ -967,22 +970,22 @@ int test_weighted_all_pairs_cosine()
 
   vertex_t h_first[]  = {0, 0, 1, 1, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 6, 6};
   vertex_t h_second[] = {1, 2, 0, 2, 0, 1, 4, 5, 6, 3, 5, 6, 3, 4, 3, 4};
-  weight_t h_result[] = {0.990830,
-                         0.976187,
-                         0.990830,
-                         0.996546,
-                         0.976187,
-                         0.996546,
+  weight_t h_result[] = {0.502865,
+                         0.318331,
+                         0.502865,
+                         0.64031,
+                         0.318331,
+                         0.64031,
                          0.974632,
-                         1,
-                         1,
+                         0.267261,
+                         0.801784,
                          0.974632,
-                         1,
-                         1,
-                         1,
-                         1,
-                         1,
-                         1};
+                         0.455842,
+                         0.683763,
+                         0.267261,
+                         0.455842,
+                         0.801784,
+                         0.683763};
 
   return generic_all_pairs_similarity_test(h_src,
                                            h_dst,
