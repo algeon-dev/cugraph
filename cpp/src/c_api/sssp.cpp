@@ -4,7 +4,9 @@
  */
 
 #include "c_api/abstract_functor.hpp"
+#include "c_api/error.hpp"
 #include "c_api/graph.hpp"
+#include "c_api/graph_helper.hpp"
 #include "c_api/paths_result.hpp"
 #include "c_api/resource_handle.hpp"
 #include "c_api/utils.hpp"
@@ -14,6 +16,8 @@
 #include <cugraph/algorithms.hpp>
 #include <cugraph/detail/utility_wrappers.hpp>
 #include <cugraph/graph_functions.hpp>
+
+#include <optional>
 
 namespace cugraph {
 namespace c_api {
@@ -72,6 +76,14 @@ struct sssp_functor : public abstract_functor {
       auto edge_weights =
         reinterpret_cast<cugraph::edge_property_t<edge_t, weight_t>*>(graph_->edge_weights_);
 
+      auto unit_edge_weights = std::optional<cugraph::edge_property_t<edge_t, weight_t>>{};
+      if (edge_weights == nullptr) {
+        unit_edge_weights.emplace(
+          cugraph::c_api::create_constant_edge_property(handle_, graph_view, weight_t{1}));
+      }
+      auto edge_weight_view =
+        edge_weights != nullptr ? edge_weights->view() : unit_edge_weights->view();
+
       auto number_map = reinterpret_cast<rmm::device_uvector<vertex_t>*>(graph_->number_map_);
 
       rmm::device_uvector<vertex_t> source_ids(1, handle_.get_stream());
@@ -108,7 +120,7 @@ struct sssp_functor : public abstract_functor {
       cugraph::sssp<vertex_t, edge_t, weight_t, multi_gpu>(
         handle_,
         graph_view,
-        edge_weights->view(),
+        edge_weight_view,
         distances.data(),
         compute_predecessors_ ? predecessors.data() : nullptr,
         src,
