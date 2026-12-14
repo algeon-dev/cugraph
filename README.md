@@ -1,115 +1,74 @@
-<h1 align="center"; style="font-style: italic";>
-  <br>
-  <img src="img/cugraph_logo_2.png" alt="cuGraph" width="500">
-</h1>
+# Algeon cuGraph Fork
 
-<div align="center">
+This repository is forked from NVIDIA [cuGraph](https://github.com/rapidsai/cugraph) at `v26.12.00`
+on branch `algeon-26.12` ([diff](https://github.com/algeon-dev/cugraph/compare/v26.12.00...algeon-dev:cugraph:algeon-26.12)).
+It carries the changes that [Algeon](https://github.com/algeon-dev/algeon) needs from the C and C++
+APIs. Upstream documentation lives in the
+[cuGraph repository](https://github.com/rapidsai/cugraph/blob/v26.12.00/README.md).
 
-<a href="https://github.com/rapidsai/cugraph/blob/main/LICENSE">
-    <img src="https://img.shields.io/badge/License-Apache%202.0-blue.svg" alt="License"></a>
-<img alt="GitHub tag (latest by date)" src="https://img.shields.io/github/v/tag/rapidsai/cugraph">
+## Fork Modifications
 
-<a href="https://github.com/rapidsai/cugraph/stargazers">
-    <img src="https://img.shields.io/github/stars/rapidsai/cugraph"></a>
-<img alt="Conda" src="https://img.shields.io/conda/dn/rapidsai/cugraph">
-<img alt="GitHub last commit" src="https://img.shields.io/github/last-commit/rapidsai/cugraph">
-<img alt="Conda" src="https://img.shields.io/conda/pn/rapidsai/cugraph" />
+### Features
 
-</div>
+- **Predicate-aware single-GPU BFS**: adds `cugraph_bfs_with_predicates` and
+  `cugraph_bfs_predicate_result_t` across C++, C, and Python APIs with vertex include/exclude
+  filters, device-resident edge-ID mask lowering (`bfs_edge_id_mask.cu`), and target early exit.
+- **Typed C API error contract and query-domain OOM attribution**: adds
+  `cugraph_error_allocation_source`, `cugraph_error_failure_source`, `cugraph_error_domain_id`,
+  `cugraph_error_member_id`, `cugraph_error_generation`, `cugraph_error_requested_bytes`,
+  `cugraph_error_alignment`, `cugraph_error_cuda_error`, and `CUGRAPH_INVALID_STATE`. Maps
+  `cugraph::logic_error` (preserving location-free `reason()`) and `std::invalid_argument` to
+  `CUGRAPH_INVALID_INPUT`, maps `rmm::out_of_memory`, `rmm::bad_alloc`, and `std::bad_alloc` to
+  `CUGRAPH_ALLOC_ERROR`, and propagates `cudf::rust::memory::attributed_out_of_memory` metadata.
+- **Runtime effective device memory provider**: adds `cugraph::detail::effective_device_memory`
+  registration hooks and routes all 16 internal `totalGlobalMem` sizing sites through the active
+  query memory budget.
+- **Non-convergence reporting for centrality algorithms**: adds `allow_nonconvergence` C/C++ entry
+  points for eigenvector centrality, Katz centrality, and HITS, plus
+  `cugraph_hits_result_converged`.
+- **Packed 64-bit radix edge sorting**: packs renumbered `(major, minor)` endpoint offsets into a
+  single `uint64_t` key in `sort_and_compress_edgelist` when the combined bit widths fit in 64 bits,
+  replacing comparison merge sort with Thrust radix sort and reducing 8-byte vertex-ID peak memory.
+- **Deterministic multisource betweenness accumulation**: folds per-source contributions into
+  single-GPU multisource betweenness centrality in source order instead of with floating-point
+  atomics.
 
-<br>
+### Bug Fixes
 
-[NVIDIA cuGraph](https://docs.nvidia.com/cugraph/latest/) is a collection of packages focused on GPU-accelerated graph analytics. cuGraph supports the creation and manipulation of graphs followed by the execution of scalable fast graph algorithms.
+- **Weighted shortest-path extraction (`cugraph_extract_paths`)**: reconstructs SSSP paths on
+  device by walking predecessor chains instead of reading floating-point distances as `vertex_t`
+  hop counts, validating missing, unreachable, and cyclic predecessors.
+- **Multisource betweenness source batching and stride overflow**: stops
+  `multisource_backward_pass` from zeroing accumulated centralities per batch, fixes the
+  `batch_partition_frontier` `lower_bound`/`upper_bound` mismatch, and widens 2D BFS strides to
+  `size_t`.
+- **`cugraph_k_core` uninitialized `degree_type`**: reads member `degree_type_` when `core_result`
+  is `NULL`.
+- **PageRank C API null-result dereference**: returns immediately on `run_algorithm` failure in
+  `cugraph_pagerank` and `cugraph_personalized_pagerank`.
+- **Weighted cosine empty-intersection NaN and neighborhood normalization**: guards zero
+  denominators in `cosine_functor_t` and normalizes cosine similarity over full neighborhoods.
+- **BFS `depth_limit` clamping and hop counting**: clamps oversized `size_t depth_limit` values
+  before narrowing to `vertex_t` and stops predicate BFS after `depth_limit` hops.
+- **Leiden connectivity and modularity**: splits disconnected communities in flat Leiden output via
+  WCC and recomputes modularity on the final flattened partition.
+- **C API graph construction, result factory, and `transpose_storage` exception safety**: uses RAII
+  ownership across `graph_sg.cpp`, `result_factory.hpp`, and `transpose_storage`, rejects
+  transposing graphs carrying edge timestamps, and moves MG graph-creation collectives inside the
+  C API exception boundary.
+- **Weighted graph construction peak memory**: eliminates a redundant `E`-element temporary buffer
+  and partitions sorting in `create_graph_from_edgelist_impl.cuh` and `structure_utils.cuh`.
+- **`build.sh` empty `VERBOSE_FLAG` argument**: omits empty positional `""` arguments passed to
+  `cmake --build` when `-v` is unset.
 
------
+### Workarounds
 
-## Table of contents
-- Installation
-  - [Getting cuGraph Packages](https://docs.nvidia.com/cugraph/latest/installation/getting_cugraph/)
-  - [Building from Source](https://docs.nvidia.com/cugraph/latest/installation/source_build/)
-  - [Contributing to cuGraph](./readme_pages/CONTRIBUTING.md)
-- General
-  - [Latest News](https://docs.nvidia.com/cugraph/latest/)
-  - [Current list of algorithms](https://docs.nvidia.com/cugraph/latest/graph_support/algorithms/)
-  - [Blogs and Presentation](https://docs.nvidia.com/cugraph/latest/tutorials/cugraph_blogs/)
-- Packages
-  - [cuGraph Python](./readme_pages/cugraph_python.md)
-    - [External Data Types](./readme_pages/data_types.md)
-  - [pylibcugraph](./readme_pages/pylibcugraph.md)
-  - [libcugraph (C/C++/CUDA)](./readme_pages/libcugraph.md)
-  - [nx-cugraph](https://rapids.ai/nx-cugraph/)
-- API Docs
-  - Python
-    - [Python](https://docs.nvidia.com/cugraph/latest/api_docs/cugraph/)
-  - C
-    -  [C](https://docs.nvidia.com/cugraph/latest/api_docs/cugraph_c/)
-  - C++
-    - [C++](https://docs.nvidia.com/cugraph/latest/api_docs/cugraph_cpp/)
-- References
-  - [CUDA-X](https://developer.nvidia.com/topics/ai/data-science/cuda-x-for-data-science)
-  - [ARROW](https://arrow.apache.org/)
-  - [DASK](https://www.dask.org/)
-
-<br><br>
-
------
-
-[cuGraph](https://docs.nvidia.com/cugraph/latest/) is a collection of GPU-accelerated graph algorithms. At the Python layer, cuGraph operates on [GPU DataFrames](https://docs.nvidia.com/cudf/latest/), thereby allowing for seamless passing of data between ETL tasks in [cuDF](https://docs.nvidia.com/cudf/latest/) and machine learning tasks in [cuML](https://docs.nvidia.com/cuml/latest/). Data scientists familiar with Python will quickly pick up how cuGraph integrates with the Pandas-like API of cuDF.  Likewise, users familiar with NetworkX will quickly recognize the NetworkX-like API provided in cuGraph, with the goal to allow existing code to be ported with minimal effort. To simplify integration, cuGraph also supports data found in [Pandas DataFrame](https://pandas.pydata.org/), [NetworkX Graph Objects](https://networkx.org/) and several other formats.
-
-While the high-level cugraph python API provides an easy-to-use and familiar interface for data scientists that's consistent with other RAPIDS libraries in their workflow, some use cases require access to lower-level graph theory concepts.  For these users, we provide an additional Python API called pylibcugraph, intended for applications that require a tighter integration with cuGraph at the Python layer with fewer dependencies.  Users familiar with C/C++/CUDA and graph structures can access libcugraph and libcugraph_c for low level integration outside of python.
-
-**NOTE:** For the latest stable [README.md](https://github.com/rapidsai/cugraph/blob/main/README.md) ensure you are on the latest branch.
-
-
-
-As an example, the following Python snippet loads graph data and computes PageRank:
-
-```python
-import cudf
-import cugraph
-
-# read data into a cuDF DataFrame using read_csv
-gdf = cudf.read_csv("graph_data.csv", names=["src", "dst"], dtype=["int32", "int32"])
-
-# We now have data as edge pairs
-# create a Graph using the source (src) and destination (dst) vertex pairs
-G = cugraph.Graph()
-G.from_cudf_edgelist(gdf, source='src', destination='dst')
-
-# Let's now get the PageRank score of each vertex by calling cugraph.pagerank
-df_page = cugraph.pagerank(G)
-
-# Let's look at the top 10 PageRank Score
-df_page.sort_values('pagerank', ascending=False).head(10)
-
-```
-
-------
-# Projects that use cuGraph
-
-(alphabetical order)
-* ArangoDB - a free and open-source native multi-model database system  - https://arango.ai/
-* CuPy - "NumPy/SciPy-compatible Array Library for GPU-accelerated Computing with Python" -  https://cupy.dev/
-* Memgraph - In-memory Graph database - https://memgraph.com/
-* NetworkX (via [nx-cugraph](https://rapids.ai/nx-cugraph/) backend) - an extremely popular, free and open-source package for the creation, manipulation, and study of the structure, dynamics, and functions of complex networks - https://networkx.org/
-* PyGraphistry - free and open-source GPU graph ETL, AI, and visualization, including native RAPIDS & cuGraph support - http://github.com/graphistry/pygraphistry
-* ScanPy - a scalable toolkit for analyzing single-cell gene expression data - https://scanpy.readthedocs.io/en/stable/
-
-(please post an issue if you have a project to add to this list)
-
-------
-<br>
-
-## <div align="center"><img src="img/rapids_logo.png" width="265px"/></div> Open GPU Data Science <a name="rapids"></a>
-
-
-The RAPIDS suite of open source software libraries aims to enable execution of end-to-end data science and analytics pipelines entirely on GPUs. It relies on NVIDIA® CUDA® primitives for low-level compute optimization but exposing that GPU parallelism and high-bandwidth memory speed through user-friendly Python interfaces.
-
-<p align="center"><img src="img/rapids_arrow.png" width="50%"/></p>
-
-For more project details, see [rapids.ai](https://rapids.ai/).
-
-<br><br>
-### Apache Arrow on GPU  <a name="arrow"></a>
-
-The GPU version of [Apache Arrow](https://arrow.apache.org/) is a common API that enables efficient interchange of tabular data between processes running on the GPU. End-to-end computation on the GPU avoids unnecessary copying and converting of data off the GPU, reducing compute time and cost for high-performance analytics common in artificial intelligence workloads. As the name implies, cuDF uses the Apache Arrow columnar data format on the GPU. Currently, a subset of the features in Apache Arrow are supported.
+- **Explicit symmetric-graph rejection in C API SCC**: rejects symmetric graphs with
+  `CUGRAPH_INVALID_INPUT` in `cugraph_strongly_connected_components` before dispatch, directing
+  callers to `cugraph_weakly_connected_components`.
+- **Unweighted SSSP unit-weight synthesis**: synthesizes constant unit weights (`1`) in
+  `cugraph_sssp` on unweighted graphs to avoid dereferencing a null `edge_weights_` pointer.
+- **CMake `cudf_rust` header discovery and `extract_paths.cpp` CUDA compilation**: discovers
+  `cudf_rust/error_boundary.hpp` and `cudf_rust/memory_resource.h` from `rmm_ROOT`, links
+  `cugraph_c` privately against `cuco::cuco` for `bfs_edge_id_mask.cu`, marks
+  `src/c_api/extract_paths.cpp` as `LANGUAGE CUDA`, and registers the fork's C++ contract tests.
