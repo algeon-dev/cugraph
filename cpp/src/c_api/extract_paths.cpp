@@ -123,9 +123,12 @@ struct extract_paths_functor : public abstract_functor {
                                                    graph_view.vertex_partition_range_lasts(),
                                                    false);
 
-      result_ = new cugraph_extract_paths_result_t{
-        static_cast<size_t>(max_path_length),
-        new cugraph_type_erased_device_array_t(result, graph_->vertex_type_)};
+      auto paths = std::make_unique<cugraph_type_erased_device_array_t>(
+        result, graph_->vertex_type_);
+      auto output = std::make_unique<cugraph_extract_paths_result_t>(
+        cugraph_extract_paths_result_t{static_cast<size_t>(max_path_length), paths.get()});
+      result_ = output.release();
+      paths.release();
     }
   }
 };

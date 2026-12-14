@@ -10,6 +10,7 @@
 #include "c_api/graph.hpp"
 #include "c_api/graph_helper.hpp"
 #include "c_api/resource_handle.hpp"
+#include "c_api/utils.hpp"
 #include "cugraph/utilities/host_scalar_comm.hpp"
 #include "cugraph_c/types.h"
 
@@ -19,7 +20,11 @@
 #include <cugraph/graph_functions.hpp>
 #include <cugraph/shuffle_functions.hpp>
 
+#include <rmm/error.hpp>
+
 #include <limits>
+#include <new>
+#include <vector>
 
 namespace {
 
@@ -423,12 +428,13 @@ extern "C" cugraph_error_code_t cugraph_graph_create_mg(
                  *error);
   }
 
-  size_t num_edges = cugraph::host_scalar_allreduce(p_handle->handle_->get_comms(),
-                                                    local_num_edges,
-                                                    raft::comms::op_t::SUM,
-                                                    p_handle->handle_->get_stream());
-
   cugraph_data_type_id_t edge_type{vertex_type};
+  cugraph_data_type_id_t edge_type_id_type{cugraph_data_type_id_t::NTYPES};
+  auto const validation_status = cugraph::c_api::run_with_error_boundary([&]() {
+    size_t num_edges = cugraph::host_scalar_allreduce(p_handle->handle_->get_comms(),
+                                                      local_num_edges,
+                                                      raft::comms::op_t::SUM,
+                                                      p_handle->handle_->get_stream());
 
   if (vertex_type == cugraph_data_type_id_t::INT32)
     CAPI_EXPECTS(num_edges < int32_threshold,
@@ -472,7 +478,6 @@ extern "C" cugraph_error_code_t cugraph_graph_create_mg(
     weight_type = cugraph_data_type_id_t::FLOAT32;
   }
 
-  cugraph_data_type_id_t edge_type_id_type{cugraph_data_type_id_t::NTYPES};
 
   for (size_t i = 0; i < num_arrays; ++i) {
     CAPI_EXPECTS((edge_ids == nullptr) || (p_edge_ids[i]->size_ == p_src[i]->size_),
@@ -514,9 +519,12 @@ extern "C" cugraph_error_code_t cugraph_graph_create_mg(
     "different edge_type_id type used on different GPUs",
     *error);
 
-  if (edge_type_id_type == cugraph_data_type_id_t::NTYPES) {
-    edge_type_id_type = cugraph_data_type_id_t::INT32;
-  }
+    if (edge_type_id_type == cugraph_data_type_id_t::NTYPES) {
+      edge_type_id_type = cugraph_data_type_id_t::INT32;
+    }
+    return CUGRAPH_SUCCESS;
+  }, error);
+  if (validation_status != CUGRAPH_SUCCESS) { return validation_status; }
 
   //
   // Now we know enough to create the graph
@@ -537,7 +545,7 @@ extern "C" cugraph_error_code_t cugraph_graph_create_mg(
                                symmetrize,
                                do_expensive_check);
 
-  try {
+  return cugraph::c_api::run_with_error_boundary([&]() {
     cugraph::c_api::vertex_dispatcher(vertex_type,
                                       edge_type,
                                       weight_type,
@@ -553,12 +561,8 @@ extern "C" cugraph_error_code_t cugraph_graph_create_mg(
     }
 
     *graph = reinterpret_cast<cugraph_graph_t*>(functor.result_);
-  } catch (std::exception const& ex) {
-    *error = reinterpret_cast<cugraph_error_t*>(new cugraph::c_api::cugraph_error_t{ex.what()});
-    return CUGRAPH_UNKNOWN_ERROR;
-  }
-
-  return CUGRAPH_SUCCESS;
+    return CUGRAPH_SUCCESS;
+  }, error);
 }
 
 extern "C" cugraph_error_code_t cugraph_graph_create_with_times_mg(
@@ -679,12 +683,13 @@ extern "C" cugraph_error_code_t cugraph_graph_create_with_times_mg(
     }
   }
 
-  size_t num_edges = cugraph::host_scalar_allreduce(p_handle->handle_->get_comms(),
-                                                    local_num_edges,
-                                                    raft::comms::op_t::SUM,
-                                                    p_handle->handle_->get_stream());
-
   cugraph_data_type_id_t edge_type{vertex_type};
+  cugraph_data_type_id_t edge_type_id_type{cugraph_data_type_id_t::NTYPES};
+  auto const validation_status = cugraph::c_api::run_with_error_boundary([&]() {
+    size_t num_edges = cugraph::host_scalar_allreduce(p_handle->handle_->get_comms(),
+                                                      local_num_edges,
+                                                      raft::comms::op_t::SUM,
+                                                      p_handle->handle_->get_stream());
 
   if (vertex_type == cugraph_data_type_id_t::INT32)
     CAPI_EXPECTS(num_edges < int32_threshold,
@@ -750,7 +755,6 @@ extern "C" cugraph_error_code_t cugraph_graph_create_with_times_mg(
     edge_time_type = cugraph_data_type_id_t::INT32;
   }
 
-  cugraph_data_type_id_t edge_type_id_type{cugraph_data_type_id_t::NTYPES};
 
   for (size_t i = 0; i < num_arrays; ++i) {
     CAPI_EXPECTS((edge_ids == nullptr) || (p_edge_ids[i]->size_ == p_src[i]->size_),
@@ -802,9 +806,12 @@ extern "C" cugraph_error_code_t cugraph_graph_create_with_times_mg(
     "different edge_type_id type used on different GPUs",
     *error);
 
-  if (edge_type_id_type == cugraph_data_type_id_t::NTYPES) {
-    edge_type_id_type = cugraph_data_type_id_t::INT32;
-  }
+    if (edge_type_id_type == cugraph_data_type_id_t::NTYPES) {
+      edge_type_id_type = cugraph_data_type_id_t::INT32;
+    }
+    return CUGRAPH_SUCCESS;
+  }, error);
+  if (validation_status != CUGRAPH_SUCCESS) { return validation_status; }
 
   //
   // Now we know enough to create the graph
@@ -825,7 +832,7 @@ extern "C" cugraph_error_code_t cugraph_graph_create_with_times_mg(
                                symmetrize,
                                do_expensive_check);
 
-  try {
+  return cugraph::c_api::run_with_error_boundary([&]() {
     cugraph::c_api::vertex_dispatcher(vertex_type,
                                       edge_type,
                                       weight_type,
@@ -841,10 +848,6 @@ extern "C" cugraph_error_code_t cugraph_graph_create_with_times_mg(
     }
 
     *graph = reinterpret_cast<cugraph_graph_t*>(functor.result_);
-  } catch (std::exception const& ex) {
-    *error = reinterpret_cast<cugraph_error_t*>(new cugraph::c_api::cugraph_error_t{ex.what()});
-    return CUGRAPH_UNKNOWN_ERROR;
-  }
-
-  return CUGRAPH_SUCCESS;
+    return CUGRAPH_SUCCESS;
+  }, error);
 }
